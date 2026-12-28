@@ -63,7 +63,6 @@ public class RyluxApplication extends Application {
                     RyluxResponsiveTuner.attach(activity);
                     GameInstallAndMirrorHelper.onActivityResumed(activity);
                     GameApkCloudInstaller.onActivityResumed(activity);
-                    RyluxHomeNavigationPolish.attach(activity);
                     RyluxAdaptiveLayoutFix.attach(activity);
                     PatchUpdateInfo.attach(activity);
                     if (!updateChecked) {
@@ -81,7 +80,6 @@ public class RyluxApplication extends Application {
                 if (activity instanceof MainActivity) {
                     PatchUpdateInfo.detach(activity);
                     RyluxAdaptiveLayoutFix.detach(activity);
-                    RyluxHomeNavigationPolish.detach(activity);
                     GameApkCloudInstaller.detach(activity);
                     GameInstallAndMirrorHelper.detach(activity);
                     RyluxResponsiveTuner.detach(activity);

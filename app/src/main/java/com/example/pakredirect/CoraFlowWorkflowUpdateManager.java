@@ -69,7 +69,7 @@ public final class CoraFlowWorkflowUpdateManager {
         preparedPackage = loaded;
         preparedPanelValues = panelKey(panelValues);
         preparedAtMillis = System.currentTimeMillis();
-        return loaded.versionSummary();
+        return loaded.versionSummary() + "\n" + RyluxPlanSummary.verified(loaded.bindings, panelValues);
     }
 
     public static synchronized boolean isPreparedForLaunch(JSONObject panelValues) {

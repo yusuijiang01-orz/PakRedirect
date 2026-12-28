@@ -53,6 +53,9 @@ import top.niunaijun.blackbox.BlackBoxCore;
 
 /** Configuration workbench only. There is no script runtime or game input path here. */
 public final class ScriptToolsActivity extends Activity {
+    static final String PROFILES = "script_workbench_profiles_v1";
+    static final String EXTRA_PREFLIGHT = "show_preflight";
+    static final String EXTRA_SHOW_LOGS = "show_runtime_logs";
     static final String EXTRA_SHOW_RUNTIME_DIAGNOSTIC = "show_runtime_diagnostic";
     static final String EXTRA_REQUEST_START = "request_confirmed_runtime_start";
     static final String EXTRA_TARGET_MODE = "script_workbench_target_mode";
@@ -308,8 +311,8 @@ public final class ScriptToolsActivity extends Activity {
     private void showMembershipCheck() {
         FrameLayout host = new FrameLayout(this);
         RyluxDesignSystem.installHomeBackdrop(this, host);
-        getWindow().setStatusBarColor(Color.rgb(8, 14, 23));
-        getWindow().setNavigationBarColor(Color.rgb(5, 8, 13));
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         TextView message = label("正在验证 VIP / 体验会员权限…", 15, TEXT, true);
         message.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
@@ -334,7 +337,7 @@ public final class ScriptToolsActivity extends Activity {
             adminRoleConfirmed = SandboxAdminAccess.isAdminProfile(result.profile);
             if (!adminRoleConfirmed) entryTargetMode = TARGET_MODE_DESKTOP;
             if (!workbenchReady) {
-                preferences = getSharedPreferences("script_workbench_profiles_v1", MODE_PRIVATE);
+                preferences = getSharedPreferences(PROFILES, MODE_PRIVATE);
                 profileName = preferences.getString("selected", "默认方案");
                 loadProfile();
                 if (!adminRoleConfirmed && TARGET_MODE_SANDBOX.equals(values.optString(TARGET_MODE_KEY, ""))) {
@@ -351,7 +354,10 @@ public final class ScriptToolsActivity extends Activity {
     private void handleWorkbenchIntent(Intent intent) {
         if (intent == null) return;
         if (intent.getBooleanExtra(EXTRA_SHOW_RUNTIME_DIAGNOSTIC, false)) showRuntimeDiagnostic();
+        else if (intent.getBooleanExtra(EXTRA_SHOW_LOGS, false)) showRuntimeLogViewer();
+        else if (intent.getBooleanExtra(EXTRA_PREFLIGHT, false)) showPreflight();
         else if (intent.getBooleanExtra(EXTRA_REQUEST_START, false)) {
+            intent.removeExtra(EXTRA_REQUEST_START);
             selectTab(0);
             confirmAndStart();
         }
@@ -405,23 +411,33 @@ public final class ScriptToolsActivity extends Activity {
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.setBackgroundColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 35) {
+            screen.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+        }
         screen.setClipChildren(false);
         screen.setClipToPadding(false);
 
         FrameLayout host = new FrameLayout(this);
         RyluxDesignSystem.installHomeBackdrop(this, host);
-        getWindow().setStatusBarColor(Color.rgb(8, 14, 23));
-        getWindow().setNavigationBarColor(Color.rgb(5, 8, 13));
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(18), dp(12), dp(18), dp(8));
         screen.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        Button back = button("‹  返回", SOFT);
+        Button back = button("‹", SOFT);
+        back.setTextSize(23);
+        back.setContentDescription("返回");
         back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(112), dp(42)));
-        TextView title = label("脚本工作台", 21, TEXT, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(42)));
+        TextView title = label("挂机方案", 20, TEXT, true);
         title.setGravity(Gravity.CENTER);
         header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
         Button settings = button("⚙", SOFT);
@@ -468,7 +484,34 @@ public final class ScriptToolsActivity extends Activity {
 
         root = (LinearLayout) tabPages.get(0).getChildAt(0);
 
-        LinearLayout profiles = section("配置方案", "本机自动保存当前方案，支持另存和切换。");
+        LinearLayout routeCard = section("目标路线", "本机自动保存。固定路线的脚本不随这里的设置改变，启动前请核对脚本提示。");
+        Button destination = button(mapName(values.optInt("挂机点地图", 0)), SOFT);
+        destination.setBackgroundColor(Color.TRANSPARENT);
+        destination.setTextSize(21);
+        destination.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        destination.setPadding(dp(16), 0, dp(16), 0);
+        destination.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_rylux_chevron_gold, 0);
+        destination.setMinHeight(dp(88));
+        destination.setOnClickListener(v -> chooseMap("挂机点地图", destination));
+        FrameLayout art = RyluxDesignSystem.landscape(this, destination);
+        art.setBackground(RyluxDesignSystem.card(this, 14));
+        art.setClipToOutline(true);
+        routeCard.addView(art);
+        LinearLayout axes = new LinearLayout(this);
+        addAxis(axes, "挂机点x", "X", "100");
+        addAxis(axes, "挂机点y", "Y", "200");
+        routeCard.addView(axes);
+        LinearLayout workflow = section("背包清理", "任一阈值触发清包。仅支持已绑定这些参数的工作流。");
+        addSwitch(workflow, "coraflow.equipment.sellWhite", "出售白色装备", true);
+        addSwitch(workflow, "coraflow.equipment.sellBlue", "出售蓝色装备", true);
+        addSwitch(workflow, "coraflow.equipment.keepBlueRecovery", "保留带回血/回内词条的蓝装", true);
+        addNumber(workflow, "coraflow.inventory.freeSlotsAtOrBelow", "剩余格子达到或低于此数时清包", "4", "格", 0, 35);
+        addNumber(workflow, "coraflow.inventory.remainingWeightAtOrBelow", "剩余负重达到或低于此数时清包", "28", "重量", 0, 200);
+        addNumber(workflow, "coraflow.medicine.refillBelow", "红蓝药低于此数量时补充", "2", "个", 0, 20);
+        addNumber(workflow, "coraflow.medicine.maxTotal", "红蓝药目标数量上限", "20", "个", 2, 20);
+        addNumber(workflow, "coraflow.medicine.batchMax", "单次最多购买数量", "5", "个", 1, 5);
+
+        LinearLayout profiles = section("配置方案", "在本机自动保存。");
         profiles.addView(label("当前方案  " + profileName, 15, TEXT, true));
         Button choose = button("切换方案", SOFT);
         choose.setOnClickListener(v -> chooseProfile());
@@ -477,7 +520,7 @@ public final class ScriptToolsActivity extends Activity {
         saveAs.setOnClickListener(v -> saveAsProfile());
         addButton(profiles, saveAs);
 
-        LinearLayout run = section("运行与状态", "先检查运行条件，再确认本次方案。开始后会启动设置中选定的封神榜客户端，并显示 RYLUX 悬浮控制面板。");
+        LinearLayout run = section("运行与状态", "检查客户端、悬浮窗和无障碍权限。");
         addSwitch(run, "自动登录", "识别到崩溃后最多重启 5 次/15 分钟；桌面版依赖系统显示该游戏的崩溃/无响应提示", true);
         Button preflight = button("查看配置与运行前检查", BLUE);
         preflight.setOnClickListener(v -> showPreflight());
@@ -486,25 +529,11 @@ public final class ScriptToolsActivity extends Activity {
         previewOverlay.setOnClickListener(v -> showOverlayPreview());
         addButton(run, previewOverlay);
         run.addView(label("运行宿主直接执行已签名的 CoraFlow JSON 工作流；截图、OCR 与触控由 Android 端完成。", 12, MUTED, false));
-        Button start = button("配置方案并启动", BLUE);
-        start.setOnClickListener(v -> confirmAndStart());
-        addButton(run, start);
 
-        LinearLayout workflow = section("CoraFlow JSON 参数", "这些设置会绑定到工作流中的对应判断节点。任一清包阈值满足时前往大夫；出售白/蓝装备，保留带回血或回内词条的蓝装；红蓝药低于 2 才补，目标不超过 20，每次最多买 5。远端加密工作流仍需通过授权校验后才能运行。");
-        addNumber(workflow, "coraflow.inventory.freeSlotsAtOrBelow", "剩余格子达到或低于此数时清包", "4", "格", 0, 35);
-        addNumber(workflow, "coraflow.inventory.remainingWeightAtOrBelow", "剩余负重达到或低于此数时清包", "28", "重量", 0, 200);
-        addSwitch(workflow, "coraflow.equipment.sellWhite", "出售白色装备", true);
-        addSwitch(workflow, "coraflow.equipment.sellBlue", "出售蓝色装备", true);
-        addSwitch(workflow, "coraflow.equipment.keepBlueRecovery", "保留带回血/回内词条的蓝装", true);
-        addNumber(workflow, "coraflow.medicine.refillBelow", "红蓝药低于此数量时补充", "2", "个", 0, 20);
-        addNumber(workflow, "coraflow.medicine.maxTotal", "红蓝药目标数量上限", "20", "个", 2, 20);
-        addNumber(workflow, "coraflow.medicine.batchMax", "单次最多购买数量", "5", "个", 1, 5);
+
 
         root = (LinearLayout) tabPages.get(1).getChildAt(0);
-        LinearLayout route = section("挂机与路线", "面向汉化版输入中文地图名，也支持搜索越南语旧名。");
-        addMap(route, "挂机点地图");
-        addNumber(route, "挂机点x", "挂机点 X 坐标", "100", "坐标", 0, 99999);
-        addNumber(route, "挂机点y", "挂机点 Y 坐标", "200", "坐标", 0, 99999);
+        LinearLayout route = section("路线选项", "地图和坐标已移到「方案」顶部。");
         addNumber(route, "挂机不移动秒", "无移动后返回挂机点", "60", "秒", 1, 86400);
         addNumber(route, "队员找不到队长组队就回家次数", "找不到队长后返回", "2", "次", 1, 999);
 
@@ -571,6 +600,13 @@ public final class ScriptToolsActivity extends Activity {
         addNumber(trade, "购买物品数量阈值", "物品数量低于阈值才购买", "10", "个", 0, 99999);
         addNumber(trade, "每次购买数量", "每次购买数量", "10", "个", 1, 99999);
 
+        Button start = button("开始挂机", BLUE);
+        start.setTextSize(16);
+        start.setTypeface(Typeface.DEFAULT_BOLD);
+        start.setOnClickListener(v -> confirmAndStart());
+        LinearLayout.LayoutParams action = new LinearLayout.LayoutParams(-1, dp(54));
+        action.setMargins(dp(18), dp(8), dp(18), dp(16));
+        screen.addView(start, action);
         host.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         setContentView(host);
         selectTab(Math.max(0, Math.min(tabPages.size() - 1, selectedTab)));
@@ -582,9 +618,9 @@ public final class ScriptToolsActivity extends Activity {
             boolean active = i == index;
             tabPages.get(i).setVisibility(active ? View.VISIBLE : View.GONE);
             Button tab = tabButtons.get(i);
-            tab.setBackground(active ? RyluxDesignSystem.primaryButton(this, 12)
+            tab.setBackground(active ? RyluxDesignSystem.goldButton(this)
                     : RyluxDesignSystem.secondaryButton(this, 12));
-            tab.setTextColor(active ? Color.WHITE : MUTED);
+            tab.setTextColor(active ? 0xff302315 : MUTED);
             tab.setTypeface(Typeface.DEFAULT, active ? Typeface.BOLD : Typeface.NORMAL);
             tab.setSelected(active);
         }
@@ -761,6 +797,21 @@ public final class ScriptToolsActivity extends Activity {
         lp.topMargin = dp(14);
         root.addView(card, lp);
         return card;
+    }
+
+    private void addAxis(LinearLayout parent, String key, String axis, String fallback) {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.addView(label(axis + "  ", 14, BLUE, true));
+        EditText input = field(values.optString(key, fallback), false);
+        input.setContentDescription("挂机点 " + axis + " 坐标");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(5)});
+        input.addTextChangedListener(watcher(() -> put(key, input.getText().toString())));
+        box.addView(input, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.setMargins(dp(4), dp(12), dp(4), 0);
+        parent.addView(box, lp);
     }
 
     private void addMap(LinearLayout parent, String key) {
@@ -1034,6 +1085,13 @@ public final class ScriptToolsActivity extends Activity {
             showPreflight();
             return;
         }
+        for (String axis : new String[]{"挂机点x", "挂机点y"}) {
+            if (values.has(axis) && !values.optString(axis).matches("[0-9]{1,5}")) {
+                selectTab(0);
+                Toast.makeText(this, "请填写 0 至 99999 的整数坐标", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
         if (workflowPreflightRunning) return;
         workflowPreflightRunning = true;
         final String confirmedConfig = runtimeConfigSnapshot();
@@ -1080,13 +1138,9 @@ public final class ScriptToolsActivity extends Activity {
         String summary = "方案：" + profileName + "\n目标：封神榜手游\n运行来源："
                 + targetCaption + "\n运行模式：无障碍截图与触控"
                 + "\n已解密并核验脚本版本：" + versionSummary
-                + "\n路线：" + mapName(snapshot.optInt("挂机点地图", 0))
+                + "\n本机设置：" + mapName(snapshot.optInt("挂机点地图", 0))
                 + "（" + snapshot.optString("挂机点x", "100") + ", " + snapshot.optString("挂机点y", "200") + "）"
                 + "\n自动登录与崩溃恢复：" + onOff("自动登录", snapshot)
-                + "\n自动战斗：" + onOff("自动战斗", snapshot)
-                + "\n装备出售：" + onOff("出售装备", snapshot) + "；装备保护："
-                + (snapshot.optBoolean("保护装备不出售", true) ? "开启" : "关闭")
-                + "\n启动目标：" + targetCaption
                 + "\n\n点击开始后才会打开所选游戏并运行已核验的脚本。";
         showRyluxDialog("确认本次运行", summary, "返回检查", "开始",
                 () -> startRuntime(confirmedConfig));
@@ -1501,10 +1555,10 @@ public final class ScriptToolsActivity extends Activity {
     private Button button(String text, int color) {
         Button view = new Button(this);
         view.setText(text);
-        view.setTextColor(TEXT);
         view.setTextSize(13);
         view.setAllCaps(false);
-        view.setBackground(color == BLUE ? RyluxDesignSystem.primaryButton(this, 12)
+        view.setTextColor(color == BLUE ? 0xff302315 : TEXT);
+        view.setBackground(color == BLUE ? RyluxDesignSystem.goldButton(this)
                 : RyluxDesignSystem.secondaryButton(this, 12));
         view.setElevation(dp(2));
         return view;

@@ -37,7 +37,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
-import android.widget.Space;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -60,12 +59,12 @@ public class MainActivity extends Activity {
     private static final String DEVICE_ID_KEY = "fallback_device_id";
     private static String cachedFallbackDeviceId;
 
-    private static final int BG = Color.rgb(17, 19, 24);
-    private static final int CARD = Color.rgb(28, 32, 40);
-    private static final int CARD_SOFT = Color.rgb(34, 39, 48);
+    private static final int BG = RyluxDesignSystem.BACKGROUND;
+    private static final int CARD = RyluxDesignSystem.CARD;
+    private static final int CARD_SOFT = RyluxDesignSystem.SOFT;
     private static final int TEXT = Color.rgb(245, 247, 250);
     private static final int MUTED = Color.rgb(154, 163, 176);
-    private static final int PRIMARY = Color.rgb(72, 113, 255);
+    private static final int PRIMARY = Color.rgb(117, 83, 43);
     private static final int GREEN = Color.rgb(52, 199, 89);
     private static final int ORANGE = Color.rgb(255, 159, 10);
     private static final int RED = Color.rgb(255, 69, 58);
@@ -112,6 +111,7 @@ public class MainActivity extends Activity {
     private Switch accelerationSwitch;
     private final Handler membershipHandler = new Handler(Looper.getMainLooper());
     private boolean homeReady;
+    private RyluxHomeNavigationPolish homePage;
     private boolean membershipRefreshInFlight;
     private long lastMembershipRefreshAt;
     private final Runnable membershipWatchdog = new Runnable() {
@@ -148,6 +148,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (homeReady) {
+            if (homePage != null) homePage.refresh();
             membershipHandler.removeCallbacks(membershipWatchdog);
             membershipWatchdog.run();
             refreshMembershipForHome();
@@ -219,6 +220,8 @@ public class MainActivity extends Activity {
     }
 
     private void showAuthUi(boolean asRegister) {
+        homePage = null;
+        homeReady = false;
         registerMode = asRegister;
         MembershipAccess.clear(this);
         LocalizationSettings.setEnabled(this, false);
@@ -508,100 +511,14 @@ public class MainActivity extends Activity {
         if (!isAdminRole(currentRole)) stopRelayVpn();
         clearTransientViews();
 
-        LinearLayout root = baseContent();
-        root.setPadding(dp(16), dp(12), dp(16), dp(30));
-
-        FrameLayout avatar = buildAvatar(profile);
-        LinearLayout.LayoutParams avatarLp = new LinearLayout.LayoutParams(dp(72), dp(72));
-        root.addView(avatar, avatarLp);
-
-        Space gap = new Space(this);
-        root.addView(gap, new LinearLayout.LayoutParams(1, dp(18)));
-
-        GlowFrameLayout canvas = buildGameCanvas(profile);
-        LinearLayout.LayoutParams canvasLp = new LinearLayout.LayoutParams(-1, dp(272));
-        canvasLp.leftMargin = dp(2);
-        canvasLp.rightMargin = dp(2);
-        canvasLp.bottomMargin = dp(16);
-        root.addView(canvas, canvasLp);
-
-        setScrollableContent(root);
+        activeOverlay = null;
+        activePanel = null;
+        overlayHost = new FrameLayout(this);
+        homePage = new RyluxHomeNavigationPolish(this, overlayHost,
+                () -> showUserPanel(currentProfile), () -> showGamePanel(currentProfile));
+        setContentView(overlayHost);
         membershipHandler.removeCallbacks(membershipWatchdog);
         membershipHandler.postDelayed(membershipWatchdog, 5_000L);
-    }
-
-    private FrameLayout buildAvatar(AuthClient.ProfileResult profile) {
-        FrameLayout shell = new FrameLayout(this);
-        shell.setClickable(true);
-        shell.setFocusable(true);
-        shell.setOnClickListener(v -> showUserPanel(currentProfile));
-
-        TextView avatar = text(avatarLetter(profile.username), 22, Color.WHITE, true);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(round(Color.rgb(55, 67, 92), 28));
-        FrameLayout.LayoutParams avatarLp = new FrameLayout.LayoutParams(dp(56), dp(56));
-        avatarLp.gravity = Gravity.BOTTOM | Gravity.START;
-        shell.addView(avatar, avatarLp);
-
-        TextView badge = membershipBadge(profile);
-        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(22));
-        badgeLp.gravity = Gravity.TOP | Gravity.END;
-        badgeLp.topMargin = dp(2);
-        shell.addView(badge, badgeLp);
-        return shell;
-    }
-
-    private TextView membershipBadge(AuthClient.ProfileResult profile) {
-        boolean isAdmin = isAdminRole(profile.role);
-        boolean trial = profile.membershipActive && "trial".equals(profile.membershipKind);
-        boolean vip = profile.membershipActive && !trial;
-        String label = isAdmin ? "Admin" : (trial ? "体验" : "VIP");
-        int color = isAdmin ? Color.rgb(40, 200, 80) : (trial ? YELLOW : (vip ? RED : BADGE_GRAY));
-        TextView badge = text(label, 10, Color.WHITE, true);
-        badge.setGravity(Gravity.CENTER);
-        badge.setPadding(dp(7), 0, dp(7), 0);
-        badge.setBackground(round(color, 7));
-        badge.setElevation(dp(6));
-        return badge;
-    }
-
-    private GlowFrameLayout buildGameCanvas(AuthClient.ProfileResult profile) {
-        GlowFrameLayout canvas = new GlowFrameLayout(this);
-        canvas.setPadding(dp(28), dp(26), dp(28), dp(26));
-        canvas.setClickable(true);
-        canvas.setFocusable(true);
-        canvas.setOnClickListener(v -> showGamePanel(currentProfile));
-
-        TextView supported = pill("已支持汉化", GREEN, Color.WHITE);
-        FrameLayout.LayoutParams supportedLp = new FrameLayout.LayoutParams(-2, dp(28));
-        supportedLp.gravity = Gravity.TOP | Gravity.START;
-        supportedLp.leftMargin = dp(22);
-        supportedLp.topMargin = dp(22);
-        canvas.addView(supported, supportedLp);
-
-        ImageView icon = new ImageView(this);
-        icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Drawable gameIcon = loadTargetIcon();
-        if (gameIcon != null) icon.setImageDrawable(gameIcon);
-        icon.setBackground(round(Color.rgb(44, 50, 61), 24));
-        icon.setElevation(dp(8));
-        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(112), dp(112));
-        iconLp.gravity = Gravity.CENTER;
-        canvas.addView(icon, iconLp);
-
-        LinearLayout titleBox = new LinearLayout(this);
-        titleBox.setOrientation(LinearLayout.VERTICAL);
-        titleBox.addView(text(GAME_NAME, 20, TEXT, true));
-        TextView hint = text("点击查看游戏详情", 12, MUTED, false);
-        hint.setPadding(0, dp(4), 0, 0);
-        titleBox.addView(hint);
-        FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(-2, -2);
-        titleLp.gravity = Gravity.BOTTOM | Gravity.START;
-        titleLp.leftMargin = dp(24);
-        titleLp.bottomMargin = dp(24);
-        canvas.addView(titleBox, titleLp);
-
-        return canvas;
     }
 
     private void showUserPanel(AuthClient.ProfileResult profile) {
@@ -1195,6 +1112,7 @@ public class MainActivity extends Activity {
         currentMembershipKind = profile.membershipKind == null ? "expired" : profile.membershipKind;
         currentExpiresAt = profile.expiresAt;
         currentUsername = profile.username;
+        if (homePage != null) homePage.refresh();
         if (!currentMembershipActive) {
             revokeExpiredMembership();
         } else if (localizationSwitch != null) {
@@ -1236,15 +1154,21 @@ public class MainActivity extends Activity {
     }
 
     private void openScriptWorkbench() {
+        openScriptWorkbench(null);
+    }
+
+    void openScriptWorkbench(String action) {
         MembershipAccess.refresh(this, result -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             applyMembershipCheck(result);
             if (result != null && result.allowed) {
-                startActivity(new Intent(MainActivity.this, ScriptToolsActivity.class)
+                Intent workbench = new Intent(MainActivity.this, ScriptToolsActivity.class)
                         .putExtra(ScriptToolsActivity.EXTRA_TARGET_MODE,
                                 SandboxAdminAccess.isAdminProfile(result.profile)
                                         ? ScriptToolsActivity.TARGET_MODE_SANDBOX
-                                        : ScriptToolsActivity.TARGET_MODE_DESKTOP));
+                                        : ScriptToolsActivity.TARGET_MODE_DESKTOP);
+                if (action != null) workbench.putExtra(action, true);
+                startActivity(workbench);
             } else {
                 toast(result == null ? "无法验证会员状态，请检查网络后重试" : result.message);
             }

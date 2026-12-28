@@ -1,50 +1,71 @@
 package com.example.pakredirect;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.view.View;
 
 /** Shared colors and surfaces for the RYLUX navigation screens. */
 final class RyluxDesignSystem {
-    static final int BACKGROUND = Color.rgb(3, 14, 33);
-    static final int CARD = Color.rgb(10, 29, 52);
-    static final int SOFT = Color.rgb(13, 38, 65);
-    static final int TEXT = Color.rgb(244, 248, 255);
-    static final int MUTED = Color.rgb(158, 184, 208);
-    static final int ACCENT = Color.rgb(70, 184, 245);
-    static final int BORDER = Color.rgb(54, 125, 174);
+    static final int BACKGROUND = 0xff0e0f11;
+    static final int CARD = 0xff191a1d;
+    static final int SOFT = 0xff242528;
+    static final int TEXT = 0xfff6f4ee;
+    static final int MUTED = 0xffacadb3;
+    static final int ACCENT = 0xffe6c591;
+    static final int BORDER = 0xff303033;
 
     private RyluxDesignSystem() {}
 
     static GradientDrawable card(Context context, float radiusDp) {
-        return surface(context, radiusDp, new int[]{CARD, Color.rgb(7, 23, 43)}, BORDER);
+        return surface(context, radiusDp, new int[]{0xff1d1e21, CARD}, BORDER);
     }
 
+    static GradientDrawable goldButton(Context context) {
+        return surface(context, 15, new int[]{0xfff7e1b9, 0xffe2bd87}, 0xfff3d9ac);
+    }
+
+    // Controls shared with the installer have light labels.
     static GradientDrawable primaryButton(Context context, float radiusDp) {
-        return surface(context, radiusDp,
-                new int[]{Color.rgb(29, 100, 176), Color.rgb(9, 43, 89)},
-                Color.rgb(105, 210, 255));
+        return surface(context, radiusDp, new int[]{0xff795934, 0xff584026}, 0xff95754f);
     }
 
     static GradientDrawable secondaryButton(Context context, float radiusDp) {
-        return surface(context, radiusDp, new int[]{SOFT, Color.rgb(8, 29, 52)}, BORDER);
+        return surface(context, radiusDp, new int[]{SOFT, 0xff202123}, 0xff393a3d);
     }
 
     static GradientDrawable emphasizedButton(Context context, float radiusDp) {
-        return surface(context, radiusDp,
-                new int[]{Color.rgb(23, 68, 116), Color.rgb(9, 34, 69)}, ACCENT, 1.4f);
+        return surface(context, radiusDp, new int[]{0xff4d402e, 0xff322a20}, ACCENT, 1.4f);
     }
 
     static void installHomeBackdrop(Context context, FrameLayout host) {
         host.setBackgroundColor(BACKGROUND);
-        ImageView background = new ImageView(context);
-        background.setImageResource(R.drawable.rylux_home_background);
-        background.setScaleType(ImageView.ScaleType.FIT_XY);
-        background.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        host.addView(background, 0, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    static FrameLayout landscape(Context context, View content) {
+        FrameLayout frame = new FrameLayout(context);
+        android.graphics.drawable.BitmapDrawable art =
+                (android.graphics.drawable.BitmapDrawable) context.getDrawable(R.drawable.rylux_ink_land);
+        frame.addView(new View(context) {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+            private final android.graphics.Rect crop = new android.graphics.Rect();
+            private final android.graphics.Rect bounds = new android.graphics.Rect();
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                android.graphics.Bitmap bitmap = art.getBitmap();
+                int w = getWidth(), h = getHeight();
+                if (w == 0 || h == 0) return;
+                float scale = Math.max((float) w / bitmap.getWidth(), (float) h / bitmap.getHeight());
+                int dx = Math.round((bitmap.getWidth() - w / scale) / 2);
+                int dy = Math.round((bitmap.getHeight() - h / scale) / 2);
+                crop.set(dx, dy, bitmap.getWidth() - dx, bitmap.getHeight() - dy);
+                bounds.set(0, 0, w, h);
+                canvas.drawBitmap(bitmap, crop, bounds, paint);
+            }
+        }, new FrameLayout.LayoutParams(-1, -1));
+        content.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xf7121417, 0x9e121417, 0x16121417}));
+        frame.addView(content, new FrameLayout.LayoutParams(-1, -2));
+        return frame;
     }
 
     private static GradientDrawable surface(Context context, float radiusDp, int[] colors, int stroke) {

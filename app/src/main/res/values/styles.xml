@@ -3,17 +3,17 @@
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">#111318</item>
-        <item name="android:statusBarColor">#111318</item>
-        <item name="android:windowBackground">#111318</item>
-        <item name="android:colorAccent">#4871FF</item>
+        <item name="android:navigationBarColor">#0E0F11</item>
+        <item name="android:statusBarColor">#0E0F11</item>
+        <item name="android:windowBackground">#0E0F11</item>
+        <item name="android:colorAccent">#E6C591</item>
     </style>
 
     <style name="RyluxAlertDialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#46B8F5</item>
-        <item name="android:colorControlNormal">#9EB8D0</item>
-        <item name="android:textColorPrimary">#F4F8FF</item>
-        <item name="android:textColorSecondary">#9EB8D0</item>
+        <item name="android:colorAccent">#E6C591</item>
+        <item name="android:colorControlNormal">#A0A1A6</item>
+        <item name="android:textColorPrimary">#F6F4EE</item>
+        <item name="android:textColorSecondary">#A0A1A6</item>
         <item name="android:windowBackground">@drawable/rylux_dialog_background</item>
     </style>
 </resources>
